@@ -1,0 +1,29 @@
+FLIX ACCOUNTS PAYABLE - MANAGEMENT SUMMARY
+=======================================================
+
+1. OVERALL PROCESSING SUMMARY
+Total invoices processed: 17
+Ready for approval: 14
+On hold for review: 3
+
+2. KEY CONTROL FINDINGS
+Duplicate invoices: 0
+Inactive vendor invoices: 1
+Unknown vendor invoices: 1
+Invoices with missing PO: 1
+Ready invoices requiring dual approval: 1
+Ready invoices requiring threshold approval: 0
+
+3. EXCEPTION BREAKDOWN
+DUPLICATE_CHECK_NOT_COMPLETED: 1
+MISSING_PO_NUMBER: 1
+VENDOR_INACTIVE: 1
+VENDOR_NOT_FOUND: 1
+
+4. PROCESSING CONTROL
+Invoices marked ON_HOLD must not proceed for approval.
+Invoices marked READY_FOR_APPROVAL may enter the approval workflow.
+Dual approval and threshold approval are routing requirements.
+This pipeline does not execute invoice approval or payment.
+
+=======================================================
