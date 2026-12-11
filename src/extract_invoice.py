@@ -1,10 +1,8 @@
-
 import fitz
 import re
 import json
 from pathlib import Path
 
-# 1. Locate and open the invoice
 invoice_folder = Path("data/invoices")
 
 pdf_files = sorted(invoice_folder.glob("*.pdf"))
@@ -12,7 +10,6 @@ invoice_path = pdf_files[0]
 
 document = fitz.open(invoice_path)
 
-# 2. Extract raw text
 invoice_text = ""
 
 for page in document:
@@ -20,8 +17,6 @@ for page in document:
 
 document.close()
 
-
-# 3. Extract individual fields using Regex
 
 def extract_value(pattern, text):
     match = re.search(pattern, text, re.IGNORECASE)
@@ -56,17 +51,12 @@ invoice_data = {
 }
 
 
-# 4. Convert total amount into a numeric value
-
 if invoice_data["total_amount"]:
     invoice_data["total_amount"] = float(
         invoice_data["total_amount"].replace(",", "")
     )
 
 
-# 5. Display structured invoice data
-
 print("\n========== STRUCTURED INVOICE DATA ==========")
 
 print(json.dumps(invoice_data, indent=4))
-

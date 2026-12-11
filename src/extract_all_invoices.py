@@ -1,4 +1,3 @@
-
 import re
 from pathlib import Path
 
@@ -6,20 +5,12 @@ import fitz
 import pandas as pd
 
 
-# --------------------------------------------------
-# 1. PROJECT PATHS
-# --------------------------------------------------
-
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 INVOICE_FOLDER = PROJECT_DIR / "data" / "invoices"
 OUTPUT_FOLDER = PROJECT_DIR / "output"
 OUTPUT_FILE = OUTPUT_FOLDER / "extracted_invoices.csv"
 
-
-# --------------------------------------------------
-# 2. EXTRACT TEXT FROM PDF
-# --------------------------------------------------
 
 def extract_pdf_text(pdf_path):
     """
@@ -40,10 +31,6 @@ def extract_pdf_text(pdf_path):
     return text
 
 
-# --------------------------------------------------
-# 3. GENERIC FIELD EXTRACTION
-# --------------------------------------------------
-
 def extract_value(pattern, text):
     """
     Extracts the first matching value using a regular expression.
@@ -61,10 +48,6 @@ def extract_value(pattern, text):
     return None
 
 
-# --------------------------------------------------
-# 4. EXTRACT INVOICE NUMBER
-# --------------------------------------------------
-
 def extract_invoice_number(text):
     return extract_value(
         r"^[ \t]*(?:Invoice Number|Invoice No\.?|Invoice #)"
@@ -72,10 +55,6 @@ def extract_invoice_number(text):
         text
     )
 
-
-# --------------------------------------------------
-# 5. EXTRACT INVOICE DATE
-# --------------------------------------------------
 
 def extract_invoice_date(text):
     return extract_value(
@@ -86,10 +65,6 @@ def extract_invoice_date(text):
         text
     )
 
-
-# --------------------------------------------------
-# 6. EXTRACT PURCHASE ORDER NUMBER
-# --------------------------------------------------
 
 def extract_po_number(text):
     """
@@ -106,10 +81,6 @@ def extract_po_number(text):
     )
 
 
-# --------------------------------------------------
-# 7. EXTRACT VENDOR NAME
-# --------------------------------------------------
-
 def extract_vendor_name(text, pdf_path):
     """
     First tries common vendor/supplier labels.
@@ -125,8 +96,6 @@ def extract_vendor_name(text, pdf_path):
     if vendor_name:
         return vendor_name.strip()
 
-    # Fallback: use the filename if the PDF has no vendor label.
-    # Example: INV-2025-03701_V001_EuroFuel.pdf
     filename = pdf_path.stem
 
     parts = filename.split("_")
@@ -136,10 +105,6 @@ def extract_vendor_name(text, pdf_path):
 
     return None
 
-
-# --------------------------------------------------
-# 8. EXTRACT TOTAL AMOUNT AND CURRENCY
-# --------------------------------------------------
 
 def extract_total(text):
     """
@@ -162,7 +127,6 @@ def extract_total(text):
 
     total_text = match.group(1)
 
-    # Identify currency.
     currency_match = re.search(
         r"€|£|\$|\bEUR\b|\bGBP\b|\bCHF\b|\bUSD\b",
         total_text,
@@ -185,11 +149,8 @@ def extract_total(text):
         currency_key = currency_match.group().upper()
         currency = currency_mapping.get(currency_key)
 
-    # Keep digits, commas and decimal points.
-    # Removing line breaks joins split numbers together.
     amount_text = re.sub(r"[^\d,.]", "", total_text)
 
-    # Remove thousands separators.
     amount_text = amount_text.replace(",", "")
 
     try:
@@ -199,10 +160,6 @@ def extract_total(text):
 
     return amount, currency
 
-
-# --------------------------------------------------
-# 9. PROCESS A SINGLE INVOICE
-# --------------------------------------------------
 
 def process_invoice(pdf_path):
     """
@@ -233,7 +190,6 @@ def process_invoice(pdf_path):
 
     total_amount, currency = extract_total(invoice_text)
 
-    # Required fields for successful extraction.
     required_fields = [
         vendor_name,
         invoice_number,
@@ -259,10 +215,6 @@ def process_invoice(pdf_path):
         "extraction_status": extraction_status
     }
 
-
-# --------------------------------------------------
-# 10. PROCESS ALL INVOICES
-# --------------------------------------------------
 
 def main():
 
@@ -291,16 +243,12 @@ def main():
 
         results.append(invoice_data)
 
-    # Convert extracted records into a DataFrame.
     df = pd.DataFrame(results)
 
-    # Create output folder if it does not exist.
     OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
-    # Save results to CSV.
     df.to_csv(OUTPUT_FILE, index=False)
 
-    # Display summary.
     success_count = (
         df["extraction_status"] == "SUCCESS"
     ).sum()
@@ -322,10 +270,6 @@ def main():
 
     print("\nExtraction completed.")
 
-
-# --------------------------------------------------
-# 11. EXECUTION STARTS HERE
-# --------------------------------------------------
 
 if __name__ == "__main__":
     main()

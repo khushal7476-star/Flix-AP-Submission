@@ -84,8 +84,14 @@ def combine_results(extracted, validated, duplicates):
         "vendor_id",
         "matched_vendor_name",
         "vendor_status",
+        "vendor_requires_dual_approval",
         "dual_approval_required",
-        "threshold_approval_required"
+        "senior_approval_required",
+        "limit_dual_approval_required",
+        "spend_threshold_eur",
+        "limit_utilization_pct",
+        "threshold_approval_required",
+        "threshold_check_status"
     ]
 
     required_duplicate_columns = [
@@ -325,22 +331,23 @@ def generate_management_summary(final_df):
         )
     ).sum()
 
-    dual_approval_count = (
-        (
-            final_df["processing_status"]
-            == "READY_FOR_APPROVAL"
-        )
-        &
-        final_df["dual_approval_required"].apply(to_boolean)
+    ready_invoices = final_df[
+        final_df["processing_status"] == "READY_FOR_APPROVAL"
+    ]
+
+    standard_approval_count = (
+        ready_invoices["approval_status"]
+        == "STANDARD_APPROVAL"
     ).sum()
 
-    threshold_approval_count = (
-        (
-            final_df["processing_status"]
-            == "READY_FOR_APPROVAL"
-        )
-        &
-        final_df["threshold_approval_required"].apply(to_boolean)
+    senior_approval_count = (
+        ready_invoices["approval_status"]
+        == "SENIOR_APPROVAL"
+    ).sum()
+
+    dual_approval_count = (
+        ready_invoices["approval_status"]
+        == "DUAL_APPROVAL"
     ).sum()
 
     exception_counts = {}
@@ -381,13 +388,33 @@ def generate_management_summary(final_df):
 
         f"Invoices with missing PO: {missing_po_count}",
 
-        f"Ready invoices requiring dual approval: {dual_approval_count}",
+        "",
 
-        f"Ready invoices requiring threshold approval: {threshold_approval_count}",
+        "3. APPROVAL ROUTING SUMMARY",
+
+        f"Standard approval: {standard_approval_count}",
+
+        f"Senior approval: {senior_approval_count}",
+
+        f"Dual approval: {dual_approval_count}",
 
         "",
 
-        "3. EXCEPTION BREAKDOWN"
+        "Approval routing rules:",
+
+        "Below 80% of vendor limit: Standard approval.",
+
+        "80% to below 100% of vendor limit: Senior approval.",
+
+        "100% or more of vendor limit: Dual approval.",
+
+        "Vendors already flagged for dual approval always require dual approval.",
+
+        "Non-EUR invoices are not compared directly with EUR limits.",
+
+        "",
+
+        "4. EXCEPTION BREAKDOWN"
 
     ]
 
@@ -411,13 +438,13 @@ def generate_management_summary(final_df):
 
         "",
 
-        "4. PROCESSING CONTROL",
+        "5. PROCESSING CONTROL",
 
         "Invoices marked ON_HOLD must not proceed for approval.",
 
         "Invoices marked READY_FOR_APPROVAL may enter the approval workflow.",
 
-        "Dual approval and threshold approval are routing requirements.",
+        "Approval routing is separate from invoice validation and exception status.",
 
         "This pipeline does not execute invoice approval or payment.",
 

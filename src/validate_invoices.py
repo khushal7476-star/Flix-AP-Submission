@@ -170,11 +170,22 @@ def validate_invoice(invoice, vendors):
     matched_vendor_name = None
     approved_currency = None
 
+    vendor_requires_dual_approval = False
     dual_approval_required = False
+    senior_approval_required = False
+    limit_dual_approval_required = False
+
     spend_threshold_eur = None
+    limit_utilization_pct = None
 
     threshold_approval_required = False
     threshold_check_status = "NOT_EVALUATED"
+
+    invoice_currency = (
+        str(invoice["currency"]).strip().upper()
+        if not is_missing(invoice["currency"])
+        else None
+    )
 
     matching_vendor = vendors[
         vendors["vendor_id"].astype(str).str.strip().str.upper()
@@ -202,49 +213,69 @@ def validate_invoice(invoice, vendors):
         if vendor_status != "ACTIVE":
             exceptions.append("VENDOR_INACTIVE")
 
-        invoice_currency = (
-            str(invoice["currency"]).strip().upper()
-            if not is_missing(invoice["currency"])
-            else None
-        )
-
         if invoice_currency:
             if invoice_currency != approved_currency:
                 exceptions.append("CURRENCY_MISMATCH")
 
-        dual_approval_required = to_boolean(
+        vendor_requires_dual_approval = to_boolean(
             vendor["requires_dual_approval"]
         )
 
         threshold_value = vendor["spend_threshold_eur"]
 
-        if not is_missing(threshold_value):
+        if is_missing(threshold_value):
+
+            threshold_check_status = "NOT_EVALUATED_NO_LIMIT"
+
+        else:
 
             spend_threshold_eur = float(threshold_value)
 
-            if invoice_currency == "EUR":
+            if invoice_currency != "EUR":
 
-                if not is_missing(invoice["total_amount"]):
+                threshold_check_status = "NOT_EVALUATED_NON_EUR"
 
-                    invoice_amount = float(
-                        invoice["total_amount"]
-                    )
+            elif is_missing(invoice["total_amount"]):
 
-                    threshold_approval_required = (
-                        invoice_amount > spend_threshold_eur
-                    )
-
-                    threshold_check_status = "EVALUATED"
-
-                else:
-
-                    threshold_check_status = (
-                        "NOT_EVALUATED_MISSING_AMOUNT"
-                    )
+                threshold_check_status = (
+                    "NOT_EVALUATED_MISSING_AMOUNT"
+                )
 
             else:
 
-                threshold_check_status = "NOT_EVALUATED_NON_EUR"
+                invoice_amount = float(
+                    invoice["total_amount"]
+                )
+
+                if spend_threshold_eur > 0:
+
+                    limit_utilization_pct = (
+                        invoice_amount / spend_threshold_eur
+                    ) * 100
+
+                    threshold_check_status = "EVALUATED"
+
+                    if limit_utilization_pct >= 100:
+
+                        limit_dual_approval_required = True
+
+                    elif limit_utilization_pct >= 80:
+
+                        senior_approval_required = True
+
+                else:
+
+                    threshold_check_status = "NOT_EVALUATED_INVALID_LIMIT"
+
+        threshold_approval_required = (
+            senior_approval_required
+            or limit_dual_approval_required
+        )
+
+    dual_approval_required = (
+        vendor_requires_dual_approval
+        or limit_dual_approval_required
+    )
 
     mandatory_fields = {
         "invoice_number": "MISSING_INVOICE_NUMBER",
@@ -270,17 +301,13 @@ def validate_invoice(invoice, vendors):
     else:
         validation_status = "VALIDATED"
 
-    if dual_approval_required and threshold_approval_required:
-
-        approval_routing = "DUAL_AND_THRESHOLD_APPROVAL"
-
-    elif dual_approval_required:
+    if dual_approval_required:
 
         approval_routing = "DUAL_APPROVAL"
 
-    elif threshold_approval_required:
+    elif senior_approval_required:
 
-        approval_routing = "THRESHOLD_APPROVAL"
+        approval_routing = "SENIOR_APPROVAL"
 
     else:
 
@@ -298,8 +325,13 @@ def validate_invoice(invoice, vendors):
         "vendor_status": vendor_status,
         "approved_currency": approved_currency,
 
+        "vendor_requires_dual_approval": vendor_requires_dual_approval,
         "dual_approval_required": dual_approval_required,
+        "senior_approval_required": senior_approval_required,
+        "limit_dual_approval_required": limit_dual_approval_required,
+
         "spend_threshold_eur": spend_threshold_eur,
+        "limit_utilization_pct": limit_utilization_pct,
         "threshold_approval_required": threshold_approval_required,
         "threshold_check_status": threshold_check_status,
 
@@ -371,8 +403,12 @@ def main():
         final_df["dual_approval_required"] == True
     ).sum()
 
-    threshold_approval_count = (
-        final_df["threshold_approval_required"] == True
+    senior_approval_count = (
+        final_df["senior_approval_required"] == True
+    ).sum()
+
+    standard_approval_count = (
+        final_df["approval_routing"] == "STANDARD_APPROVAL"
     ).sum()
 
     print("\n-----------------------------------")
@@ -384,8 +420,9 @@ def main():
     print(f"Review required             : {review_count}")
     print(f"Inactive vendor invoices    : {inactive_count}")
     print(f"Unknown vendor invoices     : {unknown_count}")
-    print(f"Dual approval required      : {dual_approval_count}")
-    print(f"Threshold approval required : {threshold_approval_count}")
+    print(f"Standard approval           : {standard_approval_count}")
+    print(f"Senior approval             : {senior_approval_count}")
+    print(f"Dual approval               : {dual_approval_count}")
 
     print("\nVendor matching methods:")
 

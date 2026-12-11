@@ -11,19 +11,29 @@ Duplicate invoices: 0
 Inactive vendor invoices: 1
 Unknown vendor invoices: 1
 Invoices with missing PO: 1
-Ready invoices requiring dual approval: 1
-Ready invoices requiring threshold approval: 0
 
-3. EXCEPTION BREAKDOWN
+3. APPROVAL ROUTING SUMMARY
+Standard approval: 12
+Senior approval: 1
+Dual approval: 1
+
+Approval routing rules:
+Below 80% of vendor limit: Standard approval.
+80% to below 100% of vendor limit: Senior approval.
+100% or more of vendor limit: Dual approval.
+Vendors already flagged for dual approval always require dual approval.
+Non-EUR invoices are not compared directly with EUR limits.
+
+4. EXCEPTION BREAKDOWN
 DUPLICATE_CHECK_NOT_COMPLETED: 1
 MISSING_PO_NUMBER: 1
 VENDOR_INACTIVE: 1
 VENDOR_NOT_FOUND: 1
 
-4. PROCESSING CONTROL
+5. PROCESSING CONTROL
 Invoices marked ON_HOLD must not proceed for approval.
 Invoices marked READY_FOR_APPROVAL may enter the approval workflow.
-Dual approval and threshold approval are routing requirements.
+Approval routing is separate from invoice validation and exception status.
 This pipeline does not execute invoice approval or payment.
 
 =======================================================
